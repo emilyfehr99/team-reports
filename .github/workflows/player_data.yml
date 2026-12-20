@@ -114,4 +114,13 @@ jobs:
           git config --local user.name "github-actions[bot]"
           git add data/
           git commit -m "Update player data - $(date +'%Y-%m-%d')"
-          git push
+          # Retry pull+push to survive concurrent-run races (non-fast-forward)
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git pull --rebase --autostash origin main || true
+            sleep $((i * 2))
+          done
+          echo "::error::Could not push player data after 5 attempts"
+          exit 1
